@@ -1,0 +1,43 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Publish sha tag
+        shell: bash
+        run: |
+          tag="sha-${GITHUB_SHA}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            pointed="$(git rev-parse "refs/tags/${tag}^{}")"
+            if [ "$pointed" != "$GITHUB_SHA" ]; then
+              echo "tag ${tag} points at ${pointed}, not ${GITHUB_SHA}"
+              exit 1
+            fi
+            exit 0
+          fi
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/${tag}"
