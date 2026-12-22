@@ -56,7 +56,8 @@ jobs:
           GH_TOKEN: ${{ secrets.PRAVAH_ROUTER_TOKEN }}
         run: |
           if [ -z "${GH_TOKEN}" ]; then
-            echo "PRAVAH_ROUTER_TOKEN is not set on this repository; skipping router dispatch"
+            echo "::notice title=Router dispatch skipped::PRAVAH_ROUTER_TOKEN is not set on ${GITHUB_REPOSITORY}. Add the repository secret to send pravah-publication events to ${GITHUB_REPOSITORY_OWNER}/pravah-products."
+            echo "router_status=skipped_missing_secret" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           gh api --method POST "repos/${{ github.repository_owner }}/pravah-products/dispatches" \
@@ -64,10 +65,23 @@ jobs:
             -f "client_payload[repository]=${{ github.repository }}" \
             -f "client_payload[commit]=${{ github.sha }}" \
             -f "client_payload[run_id]=${{ github.run_id }}"
+          echo "router_status=notified" >> "${GITHUB_OUTPUT}"
       - name: Job summary
         if: always()
         shell: bash
         run: |
+          router_status="${{ steps.dispatch.outputs.router_status }}"
+          if [ "${{ steps.dispatch.outcome }}" = "skipped" ]; then
+            router_line="- Router: not attempted (publication was not dispatched for this run)"
+          elif [ "$router_status" = "skipped_missing_secret" ]; then
+            router_line="- Router: skipped — configure \`PRAVAH_ROUTER_TOKEN\` on this repository to notify pravah-products"
+          elif [ "$router_status" = "notified" ]; then
+            router_line="- Router: notified pravah-products (\`pravah-publication\`)"
+          elif [ "${{ steps.dispatch.outcome }}" = "failure" ]; then
+            router_line="- Router: dispatch failed (see dispatch step log)"
+          else
+            router_line="- Router: not notified"
+          fi
           {
             echo "## Publish"
             echo
@@ -75,9 +89,5 @@ jobs:
             echo "- Commit: \`${GITHUB_SHA}\`"
             echo "- Tag: \`sha-${GITHUB_SHA}\`"
             echo "- Run: [${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
-            if [ "${{ steps.dispatch.outcome }}" = "success" ]; then
-              echo "- Router: notified pravah-products"
-            else
-              echo "- Router: not notified"
-            fi
+            echo "$router_line"
           } >> "${GITHUB_STEP_SUMMARY}"
