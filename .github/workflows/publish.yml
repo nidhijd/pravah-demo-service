@@ -55,6 +55,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PRAVAH_ROUTER_TOKEN }}
         run: |
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "PRAVAH_ROUTER_TOKEN is not set on this repository; skipping router dispatch"
+            exit 0
+          fi
           gh api --method POST "repos/${{ github.repository_owner }}/pravah-products/dispatches" \
             -f event_type=pravah-publication \
             -f "client_payload[repository]=${{ github.repository }}" \
