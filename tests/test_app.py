@@ -31,6 +31,11 @@ class ApiTest(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 404)
 
+    def test_health_allows_browser_fetch_from_frontend_origin(self):
+        response = self.client.get("/health", headers={"Origin": "http://127.0.0.1:8081"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("access-control-allow-origin"), "*")
+
 
 if __name__ == "__main__":
     unittest.main()

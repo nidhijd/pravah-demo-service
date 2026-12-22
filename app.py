@@ -3,11 +3,18 @@
 import os
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
 from pravah_demo import health_body, status_payload
 
 app = FastAPI(title="Pravah Demo API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
 SERVICE_COMMIT = os.environ.get("PRAVAH_COMMIT", "unknown")
 
 
