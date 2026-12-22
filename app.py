@@ -1,26 +1,32 @@
-"""Demo program for Pravah. GET /health answers 200 with the body ok."""
+"""API for the Pravah demo product."""
 
 import os
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+
+from pravah_demo import health_body, status_payload
+
+app = FastAPI(title="Pravah Demo API")
+SERVICE_COMMIT = os.environ.get("PRAVAH_COMMIT", "unknown")
 
 
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path != "/health":
-            self.send_error(404)
-            return
-        body = b"ok"
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+@app.get("/health", response_class=PlainTextResponse)
+def health() -> bytes:
+    return health_body()
 
 
-def main():
-    server = ThreadingHTTPServer((os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORT", "8080"))), Handler)
-    print(f"listening on {server.server_address[1]}", flush=True)
-    server.serve_forever()
+@app.get("/api/status")
+def status() -> dict[str, object]:
+    return status_payload(SERVICE_COMMIT)
+
+
+def main() -> None:
+    import uvicorn
+
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "8080"))
+    uvicorn.run(app, host=host, port=port, log_level="info")
 
 
 if __name__ == "__main__":

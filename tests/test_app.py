@@ -1,31 +1,36 @@
+import os
 import threading
 import unittest
-import urllib.error
-import urllib.request
-from http.server import ThreadingHTTPServer
 
-import app
+from fastapi.testclient import TestClient
+
+os.environ.setdefault("PRAVAH_COMMIT", "c" * 40)
+
+import app  # noqa: E402
+from pravah_demo import PRODUCT_NAME  # noqa: E402
 
 
-class QuietHandler(app.Handler):
-    def log_message(self, format, *args):
-        return
-
-class HealthTest(unittest.TestCase):
+class ApiTest(unittest.TestCase):
     def setUp(self):
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
-        self.port = self.server.server_address[1]
+        self.client = TestClient(app.app)
 
     def test_health_returns_ok(self):
-        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/health") as response:
-            self.assertEqual(response.status, 200)
-            self.assertEqual(response.read(), b"ok")
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"ok")
+
+    def test_status_returns_library_payload(self):
+        response = self.client.get("/api/status")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["product"], PRODUCT_NAME)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["service_commit"], "c" * 40)
 
     def test_other_path_returns_404(self):
-        with self.assertRaises(urllib.error.HTTPError) as caught:
-            urllib.request.urlopen(f"http://127.0.0.1:{self.port}/")
-        self.assertEqual(caught.exception.code, 404)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
