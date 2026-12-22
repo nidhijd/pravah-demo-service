@@ -11,7 +11,6 @@ class QuietHandler(app.Handler):
     def log_message(self, format, *args):
         return
 
-
 class HealthTest(unittest.TestCase):
     def setUp(self):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
