@@ -38,7 +38,8 @@ jobs:
               echo "tag ${tag} points at ${pointed}, not ${GITHUB_SHA}"
               exit 1
             fi
-            echo "dispatched=false" >> "${GITHUB_OUTPUT}"
+            echo "dispatched=true" >> "${GITHUB_OUTPUT}"
+            echo "tag ${tag} already exists at this commit; still notifying the router"
             exit 0
           fi
           git tag "$tag" "$GITHUB_SHA"
